@@ -45,29 +45,14 @@
         "array",
         "null"
       ],
-      "description": "Array of event names that can trigger this workflow. $GEOFENCE_ENTERED and $GEOFENCE_EXITED each must be the only event, and geofence_trigger is then required. No other name may start with $GEOFENCE_.",
+      "description": "Array of event names that can trigger this workflow. $GEOFENCE_ENTERED and $GEOFENCE_EXITED each must be the only event, and geofence_match is then required. No other name may start with $GEOFENCE_.",
       "items": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 255,
-        "anyOf": [
-          {
-            "not": {
-              "pattern": "^\\$GEOFENCE_"
-            }
-          },
-          {
-            "enum": [
-              "$GEOFENCE_ENTERED",
-              "$GEOFENCE_EXITED"
-            ]
-          }
-        ]
+        "$ref": "https://schema.suprsend.com/workflow/v1/fragment_schema.json#/$definitions/event_name_def"
       },
       "maxItems": 10
     },
-    "geofence_trigger": {
-      "$ref": "#/$definitions/geofence_trigger_def"
+    "geofence_match": {
+      "$ref": "#/$definitions/geofence_match_def"
     },
     "tags": {
       "type": [
@@ -260,7 +245,11 @@
     {
       "if": {
         "properties": {
+          "trigger_type": {
+            "const": "event"
+          },
           "trigger_events": {
+            "type": "array",
             "contains": {
               "enum": [
                 "$GEOFENCE_ENTERED",
@@ -270,6 +259,7 @@
           }
         },
         "required": [
+          "trigger_type",
           "trigger_events"
         ]
       },
@@ -279,19 +269,26 @@
             "minItems": 1,
             "maxItems": 1
           },
-          "geofence_trigger": {
+          "geofence_match": {
             "type": "object"
           }
         },
         "required": [
-          "geofence_trigger"
+          "geofence_match"
         ]
+      },
+      "else": {
+        "properties": {
+          "geofence_match": {
+            "type": "null"
+          }
+        }
       }
     }
   ],
   "comment": "TODO: override fields only applicable if trigger_type=event",
   "$definitions": {
-    "geofence_trigger_def": {
+    "geofence_match_def": {
       "type": [
         "object",
         "null"
@@ -299,134 +296,30 @@
       "description": "Which geofences start this workflow when trigger_events is $GEOFENCE_ENTERED or $GEOFENCE_EXITED. match all selects every geofence, tags selects a shared tag, and geofences selects tenant_id and geofence_id pairs.",
       "properties": {
         "match": {
-          "type": "string",
-          "enum": [
-            "all",
-            "tags",
-            "geofences"
-          ],
-          "description": "Which geofences this workflow listens to"
+          "$ref": "https://schema.suprsend.com/workflow/v1/fragment_schema.json#/$definitions/geofence_match_type_def"
         },
         "tags": {
-          "type": "array",
-          "description": "Tags used when match is tags. Empty when match is all or geofences.",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 128,
-            "pattern": "^[a-z0-9_\\-.:]+$"
-          },
-          "maxItems": 25
+          "$ref": "https://schema.suprsend.com/workflow/v1/fragment_schema.json#/$definitions/geofence_match_tags_def"
         },
         "geofences": {
-          "type": "array",
-          "description": "Picks used when match is geofences. Empty when match is all or tags. At most 10 distinct tenant_id and geofence_id pairs.",
-          "maxItems": 10,
-          "uniqueItems": true,
-          "items": {
-            "type": "object",
-            "properties": {
-              "tenant_id": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 64,
-                "pattern": "^[a-zA-Z0-9_\\-.]+$",
-                "description": "Tenant id"
-              },
-              "geofence_id": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 128,
-                "pattern": "^[a-zA-Z0-9_\\-.]+$",
-                "description": "Geofence id"
-              }
-            },
-            "required": [
-              "tenant_id",
-              "geofence_id"
-            ],
-            "additionalProperties": false
-          }
+          "$ref": "https://schema.suprsend.com/workflow/v1/fragment_schema.json#/$definitions/geofence_match_geofences_def"
         },
         "cooldown": {
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "pattern": "^(\\d+[dhm])+$",
           "description": "Delay before the same subscriber can enter or exit the same geofence again. A duration of days, hours, and minutes, such as 6h, 30d, or 0m. No seconds."
         }
       },
       "required": [
-        "match",
-        "tags",
-        "geofences",
-        "cooldown"
+        "match"
       ],
       "additionalProperties": false,
       "allOf": [
         {
-          "if": {
-            "properties": {
-              "match": {
-                "const": "all"
-              }
-            },
-            "required": [
-              "match"
-            ]
-          },
-          "then": {
-            "properties": {
-              "tags": {
-                "maxItems": 0
-              },
-              "geofences": {
-                "maxItems": 0
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "match": {
-                "const": "tags"
-              }
-            },
-            "required": [
-              "match"
-            ]
-          },
-          "then": {
-            "properties": {
-              "tags": {
-                "minItems": 1
-              },
-              "geofences": {
-                "maxItems": 0
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "match": {
-                "const": "geofences"
-              }
-            },
-            "required": [
-              "match"
-            ]
-          },
-          "then": {
-            "properties": {
-              "tags": {
-                "maxItems": 0
-              },
-              "geofences": {
-                "minItems": 1
-              }
-            }
-          }
+          "$ref": "https://schema.suprsend.com/workflow/v1/fragment_schema.json#/$definitions/geofence_match_rules_def"
         }
       ]
     }

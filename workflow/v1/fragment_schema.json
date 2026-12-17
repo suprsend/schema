@@ -418,6 +418,188 @@
         ]
       }
     },
+    "event_name_def": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "anyOf": [
+        {
+          "not": {
+            "pattern": "^\\$GEOFENCE_"
+          }
+        },
+        {
+          "enum": [
+            "$GEOFENCE_ENTERED",
+            "$GEOFENCE_EXITED"
+          ]
+        }
+      ]
+    },
+    "geofence_match_type_def": {
+      "type": "string",
+      "enum": [
+        "all",
+        "tags",
+        "geofences"
+      ],
+      "description": "Which geofences are selected"
+    },
+    "geofence_match_tags_def": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "Tags used when match is tags. Empty when match is all or geofences.",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[a-z0-9_\\-.:]+$"
+      },
+      "maxItems": 25
+    },
+    "geofence_match_geofences_def": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "Picks used when match is geofences. Empty when match is all or tags. At most 10 distinct geofence_id values.",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "properties": {
+          "tenant_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-zA-Z0-9_\\-.]+$",
+            "description": "Tenant id"
+          },
+          "geofence_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-zA-Z0-9_\\-.]+$",
+            "description": "Geofence id"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "geofence_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "geofence_match_rules_def": {
+      "allOf": [
+        {
+          "if": {
+            "type": "object",
+            "properties": {
+              "match": {
+                "const": "all"
+              }
+            },
+            "required": [
+              "match"
+            ]
+          },
+          "then": {
+            "properties": {
+              "tags": {
+                "maxItems": 0
+              },
+              "geofences": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "properties": {
+              "match": {
+                "const": "tags"
+              }
+            },
+            "required": [
+              "match"
+            ]
+          },
+          "then": {
+            "properties": {
+              "tags": {
+                "type": "array",
+                "minItems": 1
+              },
+              "geofences": {
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "tags"
+            ]
+          }
+        },
+        {
+          "if": {
+            "type": "object",
+            "properties": {
+              "match": {
+                "const": "geofences"
+              }
+            },
+            "required": [
+              "match"
+            ]
+          },
+          "then": {
+            "properties": {
+              "tags": {
+                "maxItems": 0
+              },
+              "geofences": {
+                "type": "array",
+                "minItems": 1
+              }
+            },
+            "required": [
+              "geofences"
+            ]
+          }
+        }
+      ]
+    },
+    "geofence_match_def": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Geofence selection for a wait-until $GEOFENCE_ENTERED or $GEOFENCE_EXITED condition on non-geofence-triggered workflows. Omitted on geofence-triggered workflows and non-geofence events.",
+      "properties": {
+        "match": {
+          "$ref": "#/$definitions/geofence_match_type_def"
+        },
+        "tags": {
+          "$ref": "#/$definitions/geofence_match_tags_def"
+        },
+        "geofences": {
+          "$ref": "#/$definitions/geofence_match_geofences_def"
+        }
+      },
+      "required": [
+        "match"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$ref": "#/$definitions/geofence_match_rules_def"
+        }
+      ]
+    },
     "future_events_condition_def": {
       "type": "object",
       "properties": {
@@ -426,22 +608,46 @@
           "const": "future_event"
         },
         "event_name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 255
+          "$ref": "#/$definitions/event_name_def",
+          "description": "Event name to wait for. Reserved $GEOFENCE_ prefix allows only $GEOFENCE_ENTERED and $GEOFENCE_EXITED."
         },
         "event_conditions": {
           "type": "array",
           "items": {
             "$ref": "#/$definitions/condition_expr_v1_def"
           }
+        },
+        "geofence_match": {
+          "$ref": "#/$definitions/geofence_match_def"
         }
       },
       "required": [
         "type",
         "event_name"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "event_name": {
+            "not": {
+              "enum": [
+                "$GEOFENCE_ENTERED",
+                "$GEOFENCE_EXITED"
+              ]
+            }
+          }
+        },
+        "required": [
+          "event_name"
+        ]
+      },
+      "then": {
+        "properties": {
+          "geofence_match": {
+            "type": "null"
+          }
+        }
+      }
     },
     "delay_condition_def": {
       "type": "object",
