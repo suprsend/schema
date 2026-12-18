@@ -45,13 +45,14 @@
         "array",
         "null"
       ],
-      "description": "Array of event names that can trigger this workflow",
+      "description": "Array of event names that can trigger this workflow. $GEOFENCE_ENTERED and $GEOFENCE_EXITED each must be the only event, and geofence_match is then required. No other name may start with $GEOFENCE_.",
       "items": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 255
+        "$ref": "https://schema.suprsend.com/workflow/v1/fragment_schema.json#/$definitions/event_name_def"
       },
       "maxItems": 10
+    },
+    "geofence_match": {
+      "$ref": "#/$definitions/geofence_match_def"
     },
     "tags": {
       "type": [
@@ -240,7 +241,87 @@
           "override_recipients_single_object_fields_expr"
         ]
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "trigger_type": {
+            "const": "event"
+          },
+          "trigger_events": {
+            "type": "array",
+            "contains": {
+              "enum": [
+                "$GEOFENCE_ENTERED",
+                "$GEOFENCE_EXITED"
+              ]
+            }
+          }
+        },
+        "required": [
+          "trigger_type",
+          "trigger_events"
+        ]
+      },
+      "then": {
+        "properties": {
+          "trigger_events": {
+            "minItems": 1,
+            "maxItems": 1
+          },
+          "geofence_match": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "geofence_match"
+        ]
+      },
+      "else": {
+        "properties": {
+          "geofence_match": {
+            "type": "null"
+          }
+        }
+      }
     }
   ],
-  "comment": "TODO: override fields only applicable if trigger_type=event"
+  "comment": "TODO: override fields only applicable if trigger_type=event",
+  "$definitions": {
+    "geofence_match_def": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Which geofences start this workflow when trigger_events is $GEOFENCE_ENTERED or $GEOFENCE_EXITED. match all selects every geofence, tags selects a shared tag, and geofences selects tenant_id and geofence_id pairs.",
+      "properties": {
+        "match": {
+          "$ref": "https://schema.suprsend.com/workflow/v1/fragment_schema.json#/$definitions/geofence_match_type_def"
+        },
+        "tags": {
+          "$ref": "https://schema.suprsend.com/workflow/v1/fragment_schema.json#/$definitions/geofence_match_tags_def"
+        },
+        "geofences": {
+          "$ref": "https://schema.suprsend.com/workflow/v1/fragment_schema.json#/$definitions/geofence_match_geofences_def"
+        },
+        "cooldown": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(\\d+[dhm])+$",
+          "description": "Delay before the same subscriber can enter or exit the same geofence again. A duration of days, hours, and minutes, such as 6h, 30d, or 0m. No seconds."
+        }
+      },
+      "required": [
+        "match"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$ref": "https://schema.suprsend.com/workflow/v1/fragment_schema.json#/$definitions/geofence_match_rules_def"
+        }
+      ]
+    }
+  }
 }
